@@ -1,63 +1,59 @@
-import abc
-import platform
-from abc import ABC
+from abc import ABC, abstractmethod
 
 import requests
 
 
-class ApiClient(ABC):
-    """Абстрактный класс для работы с API с вакансиями"""
+class AbstractAPI(ABC):
+    """Абстрактный класс для работы с API вакансий"""
 
-    def __init__(self):
+    @abstractmethod
+    def get_employers(self) -> list[dict]:
+        """Абстрактный метод получения компаний-работодателей"""
         pass
 
-    @abc.abstractmethod
-    def get_vacancies(self, search: str, area: str, page: int = 0):
+    @abstractmethod
+    def get_employer_vacancies(self, employer_id: int) -> list[dict]:
+        """Абстрактный метод получения вакансий"""
         pass
 
 
-class HeadHunterAPI(ApiClient):
-    """Класс для работы с API hh.ru"""
+class HeadHunterAPI(AbstractAPI):
+    """Класс для работы с API платформы hh.ru"""
 
     def __init__(self):
-        super().__init__()
-        self.__base_url = "https://api.hh.ru"
-        self.__headers = {"User-Agent": self.create_user_agent()}
+        self.__base_url = "https://api.hh.ru/"
+        self.employers = [
+            {"id": 3529, "name": "Сбер Банк", "alternate_url": "https://hh.ru/employer/3529"},
+            {"id": 78638, "name": "Тинькофф Банк", "alternate_url": "https://hh.ru/employer/78638"},
+            {"id": 907345, "name": "Альфа Банк", "alternate_url": "https://hh.ru/employer/907345"},
+            {"id": 1942330, "name": "Пятерочка", "alternate_url": "https://hh.ru/employer/1942330"},
+            {"id": 2746, "name": "Дикси", "alternate_url": "https://hh.ru/employer/2746"},
+            {"id": 1942336, "name": "Перекресток", "alternate_url": "https://hh.ru/employer/1942336"},
+            {"id": 49357, "name": "Магнит", "alternate_url": "https://hh.ru/employer/49357"},
+            {"id": 1740, "name": "Яндекс", "alternate_url": "https://hh.ru/employer/1740"},
+            {"id": 2180, "name": "Ozon", "alternate_url": "https://hh.ru/employer/2180"},
+            {"id": 87021, "name": "Wildberries", "alternate_url": "https://hh.ru/employer/87021"},
+        ]
 
-    def create_user_agent(self) -> str:
-        """Функция создает user-agent строку"""
-        os_name = platform.system()
-        os_version = platform.version()
-        architecture = platform.machine()
-        python_version = platform.python_version()
-        requests_version = requests.__version__
+    def get_employers(self) -> list[dict]:
+        """Получение списка работодателей"""
+        return self.employers
 
-        app_name = "Vacancies"
-        version = "1.0"
+    def get_employer_vacancies(self, employer_id: int) -> list[dict]:
+        """Получение списка вакансий по ID работодателя с валидацией данных"""
+        url = f"{self.__base_url}vacancies"
+        params = {"employer_id": employer_id, "per_page": 100, "area": 113}  # Россия
 
-        user_agent = (
-            f"{app_name}/{version} ({os_name} {os_version}; "
-            f"{architecture}) Python/{python_version} Requests/{requests_version}"
-        )
-        return user_agent
-
-    def get_vacancies(self, search: str, area: str, page: int = 0):
-        """Получает список вакансий по заданному запросу"""
-        url = f"{self.__base_url}/vacancies"
-        params = {
-            "text": search,
-            "area": area,
-            "page": page,
-            "per_page": 100,
-        }
         try:
-            response = requests.get(url, params=params)
+            response = requests.get(url, params=params, timeout=30)
             response.raise_for_status()
-            data: dict = response.json()
-            if "items" not in data:
-                print("Ключ не найден")
-                return None
-            return data
-        except requests.exceptions.RequestException:
-            print("Ошибка получения вакансий")
-            return None
+            data = response.json()
+            vacancies = data["items"]
+            return vacancies if isinstance(vacancies, list) else []
+
+        except requests.RequestException as e:
+            print(f"Ошибка при запросе вакансий для {employer_id}: {e}")
+            return []
+        except Exception as e:
+            print(f"Ошибка при обработке вакансий: {e}")
+            return []
